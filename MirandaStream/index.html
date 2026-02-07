@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Miranda Stream - VIP</title>
+    <style>
+        body { 
+            background: #0a0a0b; 
+            color: #fff; 
+            font-family: 'Inter', sans-serif; 
+            margin: 0; 
+            padding: 0; 
+        }
+        #player-overlay {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.98); /* Fundo bem escuro */
+    z-index: 10000;
+    display: none; /* JS muda para flex */
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start; /* Começa do topo para dar espaço */
+    padding-top: 50px;
+    overflow-y: auto; /* Permite rolar a página se tiver muito ep */
+}
+#main-player {
+    width: 90%;
+    max-width: 1000px; /* Limita o tamanho para não ficar gigante */
+    aspect-ratio: 16 / 9; /* Mantém o formato cinema */
+    border: 2px solid #00d573;
+    border-radius: 10px;
+    box-shadow: 0 0 30px rgba(0, 213, 115, 0.2);
+}
+
+/* Container de Controles (Temporada e Eps) */
+.player-controls {
+    width: 90%;
+    max-width: 1000px;
+    margin-top: 20px;
+    background: #161b22;
+    padding: 20px;
+    border-radius: 10px;
+    text-align: left;
+}
+
+/* Grid de Episódios (Igual o da imagem que você quer) */
+#episode-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 10px;
+    margin-top: 15px;
+}
+
+#episode-list button {
+    background: #21262d;
+    color: white;
+    border: 1px solid #30363d;
+    padding: 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+#episode-list button:hover {
+    border-color: #00d573;
+    background: #30363d;
+}
+        /* Header fixo estilo streaming */
+        header {
+            background: #121214;
+            padding: 15px 50px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #29292e;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        header h1 {
+    font-size: 1.5rem;
+    color: #fff;
+    text-shadow: 0 0 10px rgba(0, 213, 115, 0.8); /* Brilho verde na logo */
+    cursor: pointer;
+}
+    .search-box {
+        display: flex;
+        background: #1c1c1f;
+        border-radius: 20px; /* Bordas bem arredondadas */
+        padding: 5px 15px;
+        border: 1px solid #29292e;
+        transition: 0.3s;
+    }
+
+    .search-box input {
+        background: transparent;
+        border: none;
+        color: #fff;
+        padding: 8px;
+        outline: none;
+        width: 200px;
+    }
+
+    .search-box button {
+        background: transparent;
+        border: none;
+        color: #00d573;
+        font-weight: bold;
+        cursor: pointer;
+    }
+        .search-container {
+            background: #202024;
+            border-radius: 8px;
+            padding: 5px 15px;
+            display: flex;
+            align-items: center;
+        }
+
+        .search-container input {
+            background: transparent;
+            border: none;
+            color: white;
+            padding: 8px;
+            outline: none;
+            width: 250px;
+        }
+
+        /* A Grade de Filmes */
+        #results {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 30px;
+            padding: 40px 50px;
+        }
+
+        .movie-card {
+            position: relative;
+            border-radius: 12px;
+            overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+            background: #121214;
+        }
+
+        .movie-card:hover {
+            transform: scale(1.08);
+            box-shadow: 0 10px 25px rgba(0, 213, 115, 0.4);
+            z-index: 10;
+        }
+
+        .movie-card img {
+            width: 100%;
+            aspect-ratio: 2/3;
+            object-fit: cover;
+        }
+
+        /* Legenda discreta embaixo */
+        .movie-card-info {
+            padding: 12px;
+            background: linear-gradient(transparent, rgba(0,0,0,0.9));
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+        }
+
+        .movie-card-info h3 {
+            margin: 0;
+            font-size: 14px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    </style>
+</head>
+<body>
+    
+    
+    <header>
+    <h1 onclick="location.reload()">Miranda Stream</h1>
+    
+    <div class="search-box">
+        <input type="text" id="query" placeholder="Buscar filmes, séries ou animes..." onkeypress="handleKeyPress(event)">
+        <button onclick="buscarFilme()">🔍</button>
+    </div>
+</header>
+
+    <div id="results"></div>
+
+    <div id="player-overlay">
+    <button class="close-btn" onclick="fecharPlayer()" style="margin-bottom: 20px;">✖ FECHAR CINEMA</button>
+    
+    <iframe id="main-player" src="" frameborder="0" allowfullscreen></iframe>
+
+    <div class="player-controls" id="controles-serie">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h2 id="serie-title" style="margin: 0; font-size: 18px;">Lista de Episódios</h2>
+            <select id="season-select" onchange="carregarEpisodios()" style="padding: 5px 15px; border-radius: 5px; background: #0d1117; color: white; border: 1px solid #00d573;">
+                </select>
+        </div>
+        
+        <div id="episode-list">
+            </div>
+    </div>
+</div>
+
+    <script>
+        // Usei sua chave aqui diretamente!
+        const API_KEY = '98d232a03ead35c945a6c08b01837d0b'; 
+
+        // Função para buscar ao apertar Enter
+        function handleKeyPress(e) {
+            if (e.key === 'Enter') buscarFilme();
+        }
+
+        async function buscarFilme() {
+            const query = document.getElementById('query').value;
+            if (!query) return;
+
+            const url = `https://api.themoviedb.org/3/search/multi?api_key=${API_KEY}&query=${encodeURIComponent(query)}&language=pt-BR`;
+            
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                exibirResultados(data.results);
+            } catch (error) {
+                console.error("Erro na busca:", error);
+            }
+        }
+
+        function exibirResultados(filmes) {
+    const container = document.getElementById('results');
+    container.innerHTML = ""; 
+
+    filmes.forEach(filme => {
+        if (!filme.poster_path) return;
+
+        const card = document.createElement('div');
+        card.className = 'movie-card';
+        card.innerHTML = `
+            <img src="https://image.tmdb.org/t/p/w500${filme.poster_path}">
+            <div class="movie-card-info">
+                <h3>${filme.title || filme.name}</h3>
+                <small style="color: #00d573;">${filme.media_type === 'tv' ? 'Série' : 'Filme'}</small>
+            </div>
+        `;
+        card.onclick = () => abrirPlayer(filme.id, filme.media_type || 'movie');
+        container.appendChild(card);
+    });
+}
+
+        function abrirPlayer(id, tipo) {
+        const overlay = document.getElementById('player-overlay');
+        const iframe = document.getElementById('main-player');
+        
+        // Mostra o overlay primeiro
+        overlay.style.display = 'flex';
+
+        if (tipo === 'tv') {
+            // Se for série, ativa os controles de série e carrega as temporadas
+            document.getElementById('player-overlay').style.display = 'flex';
+            document.getElementById('episode-list').style.display = 'grid';
+            // Aqui chamamos a função que você já tem para buscar temporadas do TMDB
+            buscarTemporadas(id); 
+        } else {
+            // Se for filme, esconde os controles de série e carrega o vídeo direto
+            document.getElementById('controles-serie').style.display = 'none';
+            document.getElementById('episode-list').style.display = 'none';
+            iframe.src = `https://playerflixapi.com/filme/${id}`;
+        }
+    }
+
+        function fecharPlayer() {
+            const overlay = document.getElementById('player-overlay');
+            const iframe = document.getElementById('main-player');
+            iframe.src = ""; // Para o áudio do vídeo ao fechar
+            overlay.style.display = 'none';
+        }
+
+        async function abrirPlayer(id, tipo) {
+    const overlay = document.getElementById('player-overlay');
+    const seasonSelect = document.getElementById('season-select');
+    
+    if (tipo === 'tv') {
+        // Busca detalhes da série para ver quantas temporadas tem
+        const resp = await fetch(`https://api.themoviedb.org/3/tv/${id}?api_key=${API_KEY}&language=pt-BR`);
+        const data = await resp.json();
+        
+        // Preenche o seletor de temporadas
+        seasonSelect.innerHTML = data.seasons.map(s => `<option value="${s.season_number}">${s.name}</option>`).join('');
+        seasonSelect.dataset.id = id; // Guarda o ID para usar depois
+        document.getElementById('episode-list').style.display = 'grid';
+        
+        carregarEpisodios(); // Carrega os episódios da 1ª temporada
+    } else {
+        document.getElementById('episode-list').style.display = 'none';
+        document.getElementById('season-selector-container').style.display = 'none';
+        atualizarVideo(id, 'movie');
+    }
+    overlay.style.display = 'flex';
+}
+async function carregarEpisodios() {
+    const id = document.getElementById('season-select').dataset.id;
+    const season = document.getElementById('season-select').value;
+    const container = document.getElementById('episode-list');
+
+    const resp = await fetch(`https://api.themoviedb.org/3/tv/${id}/season/${season}?api_key=${API_KEY}&language=pt-BR`);
+    const data = await resp.json();
+
+    container.innerHTML = data.episodes.map(ep => `
+        <button onclick="atualizarVideo('${id}', 'tv', ${season}, ${ep.episode_number})" 
+                style="background: #161b22; color: white; border: 1px solid #00d573; padding: 10px; cursor: pointer; border-radius: 5px;">
+            Ep ${ep.episode_number}
+        </button>
+    `).join('');
+}
+function atualizarVideo(id, tipo, s = 1, e = 1) {
+    const iframe = document.getElementById('main-player');
+    const rota = (tipo === 'movie') ? `filme/${id}` : `serie/${id}/${s}/${e}`;
+    iframe.src = `https://playerflixapi.com/${rota}`;
+}
+window.onload = async () => {
+    const url = `https://api.themoviedb.org/3/trending/all/day?api_key=${API_KEY}&language=pt-BR`;
+    const response = await fetch(url);
+    const data = await response.json();
+    exibirResultados(data.results);
+};
+    </script>
+</body>
+</html>
